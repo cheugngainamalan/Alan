@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"/>
+<meta name="color-scheme" content="dark"/>
+<link rel="icon" href="data:,"/>
+<title>Double Player Plane Shooter — 雙人飛機大戰</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#071022;font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC",sans-serif;color:#fff}
+  button{min-height:44px;min-width:44px}
+  #wrap{position:fixed;inset:0;display:flex;flex-direction:column;background:radial-gradient(1200px 600px at 50% -10%,#1e3a5f, #071022 60%)}
+  /* HUD */
+  #hud{display:flex;gap:8px;align-items:stretch;padding:8px 10px;padding-top:max(8px, env(safe-area-inset-top));z-index:5}
+  .card{flex:1;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:7px 10px;backdrop-filter:blur(8px);min-width:0}
+  .card.p1{border-top:4px solid #ff4757}.card.p2{border-top:4px solid #2e9bff}.card.mid{flex:0 0 118px;text-align:center}
+  .name{font-weight:900;font-size:14px;letter-spacing:.02em;white-space:nowrap}
+  .sub{font-size:12px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+  .hearts{font-size:14px;letter-spacing:1px}
+  .big{font-size:20px;font-weight:900;line-height:1}
+  /* stage */
+  #stage{position:relative;flex:1;margin:0 10px;border-radius:18px;overflow:hidden;background:linear-gradient(#0b2a52,#79b7e6 55%,#a8d8ff);box-shadow:0 10px 30px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.18)}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  /* overlays */
+  .overlay{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:center;padding:14px;background:rgba(3,10,24,.72);backdrop-filter:blur(6px);z-index:6;text-align:center;overflow-y:auto}
+  .panel{max-width:560px;width:100%;margin:auto;background:#0f1e38;border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:20px 18px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+  .panel h1{margin:0;font-size:34px;line-height:1.05;letter-spacing:-.02em}
+  .panel h1 span{color:#ffd32a}
+  .panel p{margin:10px 0 0;line-height:1.6;color:#dbeafe;font-size:15px}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;text-align:left}
+  @media(max-width:560px){.cols{grid-template-columns:1fr}.panel h1{font-size:28px}}
+  .box{border-radius:14px;padding:12px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12)}
+  .box b{display:block;margin-bottom:6px}
+  .box.red b{color:#ff6b81}.box.blue b{color:#6ec1ff}
+  .box div{font-size:13.5px;line-height:1.7;color:#e2e8f0}
+  kbd{background:#fff;color:#111;padding:2px 7px;border-radius:6px;font-weight:800;font-size:12px;box-shadow:0 2px 0 #cbd5e1;display:inline-block;margin:1px}
+  .btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+  .btn{border:0;border-radius:999px;padding:12px 22px;font-weight:900;font-size:16px;cursor:pointer}
+  .btn-primary{background:#ffd32a;color:#111;box-shadow:0 6px 0 #d4a017}
+  .btn-primary:active{transform:translateY(3px);box-shadow:0 3px 0 #d4a017}
+  .btn-ghost{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.2)}
+  .tiny{font-size:12.5px;opacity:.75;margin-top:12px;line-height:1.6}
+  #toast{position:absolute;left:50%;top:16%;transform:translateX(-50%);z-index:4;background:rgba(0,0,0,.75);color:#ffd32a;font-weight:900;padding:10px 16px;border-radius:999px;font-size:18px;pointer-events:none;opacity:0;transition:.2s;white-space:nowrap;border:1px solid rgba(255,255,255,.2)}
+  #toast.show{opacity:1;transform:translateX(-50%) scale(1.05)}
+  /* top controls */
+  #topBtns{position:absolute;right:12px;top:12px;z-index:4;display:flex;gap:8px}
+  .iconBtn{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.45);color:#fff;font-size:18px;display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(6px)}
+  /* touch controls */
+  #touch{position:relative;z-index:5;display:flex;justify-content:space-between;gap:12px;padding:10px 12px;padding-bottom:max(10px, env(safe-area-inset-bottom))}
+  .pad{display:flex;align-items:flex-end;gap:10px}
+  .stick{width:118px;height:118px;border-radius:50%;background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.18);position:relative;touch-action:none;flex:0 0 auto}
+  .stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;border-radius:50%;transform:translate(-50%,-50%);display:block;box-shadow:0 6px 16px rgba(0,0,0,.35)}
+  #stick1 i{background:#ff4757}#stick2 i{background:#2e9bff}
+  .fire{width:78px;height:78px;border-radius:50%;border:0;font-weight:900;color:#fff;font-size:15px;cursor:pointer;touch-action:none;box-shadow:0 6px 0 rgba(0,0,0,.35)}
+  .fire:active{transform:translateY(3px)}
+  #fire1{background:#ff4757}#fire2{background:#1e7fe0}
+  .fire small{display:block;font-size:11px;font-weight:700;opacity:.9}
+  @media(min-width:900px){#touch{opacity:.92}.stick{width:104px;height:104px}}
+  @media(max-height:620px){.stick{width:88px;height:88px}.fire{width:64px;height:64px}}
+  @media(max-width:640px){
+    #hud{gap:6px;padding:6px 6px}
+    .card{padding:6px 7px;border-radius:11px}
+    .card.mid{flex:0 0 82px}
+    .name{font-size:11.5px}
+    .sub{font-size:11px;white-space:normal;line-height:1.35}
+    .big{font-size:16px}
+    .hearts{font-size:11px;letter-spacing:0}
+    #stage{margin:0 6px}
+    #touch{gap:6px;padding:8px 6px;padding-bottom:max(8px, env(safe-area-inset-bottom))}
+    .pad{gap:6px}
+    .stick{width:82px;height:82px}
+    .stick i{width:38px;height:38px}
+    .fire{width:62px;height:62px;font-size:13px}
+    .panel{padding:16px 14px}
+    .panel p{font-size:14px}
+  }
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="hud">
+    <div class="card p1"><div class="name">🔴 玩家一・紅機</div><div class="sub"><span class="hearts" id="h1">❤️❤️❤️</span><br>分數 <b id="s1">0</b> ・ Lv.<span id="w1">1</span></div></div>
+    <div class="card mid"><div class="big" id="wave">第 1 波</div><div class="sub">擊落 <span id="kills">0</span><br><span id="time">00:00</span></div></div>
+    <div class="card p2"><div class="name" style="text-align:right">藍機・玩家二 🔵</div><div class="sub" style="text-align:right"><span class="hearts" id="h2">❤️❤️❤️</span><br>Lv.<span id="w2">1</span> ・ 分數 <b id="s2">0</b></div></div>
+  </div>
+
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="toast">勁呀！雙殺！</div>
+    <div id="topBtns">
+      <button class="iconBtn" id="btnPause" aria-label="暫停">⏸</button>
+      <button class="iconBtn" id="btnSound" aria-label="聲音">🔊</button>
+      <button class="iconBtn" id="btnRestart" aria-label="重新開始">↻</button>
+    </div>
+
+    <div class="overlay" id="startScreen">
+      <div class="panel">
+        <div style="font-size:42px">✈️ 💥 ✈️</div>
+        <h1>雙人飛機大戰<br><span>PLANE SHOOTER</span></h1>
+        <p>兩位玩家同一部裝置並肩作戰！駕駛紅機與藍機迎擊一波波敵機、閃避子彈、搶奪強化道具，每 5 波更會出現巨型 Boss。任何一人陣亡，拍檔仍可繼續戰鬥；兩人同時陣亡才算任務失敗。</p>
+        <div class="cols">
+          <div class="box red"><b>🔴 玩家一（左邊）</b><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動<br><kbd>空白鍵</kbd> 射擊<br>iPad：左邊搖桿 + 左邊紅色 FIRE</div></div>
+          <div class="box blue"><b>🔵 玩家二（右邊）</b><div><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> 移動<br><kbd>Enter</kbd> 或 <kbd>/</kbd> 射擊<br>iPad：右邊搖桿 + 右邊藍色 FIRE</div></div>
+        </div>
+        <div class="btns">
+          <button class="btn btn-primary" id="btnStart">🚀 立即起飛</button>
+          <button class="btn btn-ghost" id="btnHow">道具說明</button>
+        </div>
+        <div class="tiny" id="howText" style="display:none;text-align:left">⭐ 武器強化：子彈由單發變雙發、三發散射（最高 Lv.3）<br>🛡️ 護盾：30 秒內無敵一擊　　❤️ 愛心：回復 1 格生命<br>💣 炸彈道具：即時清除畫面所有敵機（Boss 受重創）<br>小提示：按住射擊鍵可連射；<kbd>P</kbd> 暫停，<kbd>Esc</kbd> 繼續。</div>
+        <div class="tiny">支援鍵盤與 iPad 觸控・兩人各守一邊，合作擊落愈多敵機，分數愈高！</div>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="endScreen">
+      <div class="panel">
+        <div style="font-size:42px">🏆</div>
+        <h1 id="endTitle">任務完成！</h1>
+        <p id="endDesc"></p>
+        <div class="cols">
+          <div class="box red"><b>🔴 紅機成績</b><div id="end1"></div></div>
+          <div class="box blue"><b>🔵 藍機成績</b><div id="end2"></div></div>
+        </div>
+        <div class="btns"><button class="btn btn-primary" id="btnAgain">↻ 再戰一局</button></div>
+        <div class="tiny">小提示：Boss 波前先儲好武器等級與護盾，兩機左右包抄最有效。</div>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="pauseScreen">
+      <div class="panel" style="max-width:360px">
+        <h1>⏸ 已暫停</h1>
+        <p>休息一下，商量好戰術再繼續。</p>
+        <div class="btns"><button class="btn btn-primary" id="btnResume">▶ 繼續戰鬥</button><button class="btn btn-ghost" id="btnRestart2">重新開始</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="touch">
+    <div class="pad"><div class="stick" id="stick1"><i></i></div><button class="fire" id="fire1">FIRE<small>玩家一</small></button></div>
+    <div class="pad"><button class="fire" id="fire2">FIRE<small>玩家二</small></button><div class="stick" id="stick2"><i></i></div></div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+var stage=document.getElementById('stage');
+var W=0,H=0,DPR=1;
+function resize(){ DPR=Math.min(window.devicePixelRatio||1,2); var r=stage.getBoundingClientRect(); W=Math.max(320,r.width); H=Math.max(320,r.height); cv.width=W*DPR; cv.height=H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0); }
+window.addEventListener('resize',resize);
+
+var keys={}, running=false, paused=false, over=false, soundOn=true;
+var startTime=0, elapsed=0, lastTs=0, wave=1, waveTimer=0, spawnTimer=0, totalKills=0, shake=0, bgY=0;
+var bullets=[], ebullets=[], enemies=[], parts=[], powers=[], clouds=[];
+var AC=null;
+function beep(f,d,type,v){ if(!soundOn) return; try{ if(!AC) AC=new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==='suspended') AC.resume(); var o=AC.createOscillator(), g=AC.createGain(); o.type=type||'square'; o.frequency.value=f; g.gain.value=v||0.06; o.connect(g); g.connect(AC.destination); o.start(); g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime+(d||0.08)); o.stop(AC.currentTime+(d||0.08)); }catch(e){} }
+function sndShoot(){beep(880,0.06,'square',0.03)} function sndHit(){beep(180,0.12,'sawtooth',0.08)} function sndBoom(){beep(90,0.28,'sawtooth',0.12); setTimeout(function(){beep(55,0.3,'triangle',0.1)},40)} function sndPower(){beep(660,0.1,'sine',0.08); setTimeout(function(){beep(990,0.14,'sine',0.08)},80)} function sndBoss(){beep(140,0.4,'sawtooth',0.1)}
+
+function Player(x,color,isP1){ return {x:x,y:0,w:44,h:48,color:color,isP1:isP1,alive:true,lives:3,score:0,kills:0,weapon:1,shield:0,inv:0,fireCd:0,respawn:0, vx:0, vy:0, touch:{x:0,y:0,fire:false}} }
+var p1,p2;
+function reset(){
+  p1=Player(W*0.32,'#ff4757',true); p2=Player(W*0.68,'#2e9bff',false);
+  p1.y=H-110; p2.y=H-110;
+  bullets=[]; ebullets=[]; enemies=[]; parts=[]; powers=[]; totalKills=0; wave=1; waveTimer=0; spawnTimer=0; elapsed=0; shake=0; over=false;
+  clouds=[]; for(var i=0;i<14;i++) clouds.push({x:Math.random()*W,y:Math.random()*H,s:20+Math.random()*50,v:18+Math.random()*30,o:.12+Math.random()*.22});
+  updateHUD();
+}
+function hearts(n){ return n<=0?'💀':'❤️'.repeat(Math.min(3,n))+(n>3?' +'+(n-3):''); }
+function fmt(t){ var m=Math.floor(t/60),s=Math.floor(t%60); return (m<10?'0':'')+m+':'+(s<10?'0':'')+s; }
+function updateHUD(){
+  document.getElementById('h1').textContent=hearts(p1.lives); document.getElementById('h2').textContent=hearts(p2.lives);
+  document.getElementById('s1').textContent=p1.score; document.getElementById('s2').textContent=p2.score;
+  document.getElementById('w1').textContent=p1.weapon; document.getElementById('w2').textContent=p2.weapon;
+  document.getElementById('wave').textContent='第 '+wave+' 波'; document.getElementById('kills').textContent=totalKills; document.getElementById('time').textContent=fmt(elapsed);
+}
+var toastEl=document.getElementById('toast'), toastT=null;
+function toast(msg){ toastEl.textContent=msg; toastEl.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(function(){toastEl.classList.remove('show')},1500); }
+var funny=['勁呀！','雙機合璧！','打得漂亮！','敵機變煙花啦！','保持火力！','呢波好穩！','拍檔好波！'];
+function spawnEnemy(boss){
+  var x=40+Math.random()*(W-80);
+  if(boss){ enemies.push({x:W/2,y:-70,w:150,h:92,hp:90,max:90,type:'boss',t:0,fire:1.2,score:1500}); toast('⚠️ 巨型 Boss 出現！左右包抄佢！'); sndBoss(); return; }
+  var r=Math.random(); var type='basic', hp=1, w=38,h=36, score=100;
+  if(r<0.14){type='zig'; hp=2; score=150}
+  else if(r<0.26){type='shooter'; hp=3; w=44;h=42; score=200}
+  else if(r<0.34){type='tank'; hp=7; w=58;h=54; score=350}
+  else if(r<0.42){type='dart'; hp=1; w=30;h=32; score=180}
+  enemies.push({x:x,y:-50,w:w,h:h,hp:hp,max:hp,type:type,t:Math.random()*6,fire:1+Math.random()*1.5,score:score});
+}
+function shoot(p){
+  var lvl=p.weapon; var mk=function(dx,ang){ bullets.push({x:p.x+dx,y:p.y-26,vx:ang*420,vy:-560,owner:p,r:4}); };
+  if(lvl===1) mk(0,0); else if(lvl===2){ mk(-11,0); mk(11,0);} else { mk(0,0); mk(-14,-0.14); mk(14,0.14); }
+  sndShoot();
+}
+function explode(x,y,color,n){ for(var i=0;i<(n||18);i++){ var a=Math.random()*Math.PI*2, sp=40+Math.random()*220; parts.push({x:x,y:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:.5+Math.random()*.5,max:.9,color:color||'#ffb020',r:2+Math.random()*4}); } }
+function dropPower(x,y){ var r=Math.random(); var kind=r<0.42?'weapon':(r<0.62?'heart':(r<0.84?'shield':'bomb')); powers.push({x:x,y:y,vy:85,kind:kind,t:0}); }
+function damagePlayer(p){
+  if(p.inv>0||p.shield>0||!p.alive) { if(p.shield>0){p.shield=0; explode(p.x,p.y,'#7ef0ff',14); toast((p.isP1?'紅機':'藍機')+'護盾擋住咗！🛡️');} return; }
+  p.lives--; p.weapon=Math.max(1,p.weapon-1); explode(p.x,p.y,p.color,26); sndBoom(); shake=10;
+  if(p.lives<=0){ p.alive=false; p.respawn=0; toast((p.isP1?'🔴 紅機':'🔵 藍機')+'陣亡！拍檔頂住呀！'); checkOver(); }
+  else { p.inv=2; toast((p.isP1?'🔴 紅機':'🔵 藍機')+'中彈！剩 '+p.lives+' 格生命'); }
+  updateHUD();
+}
+function checkOver(){
+  if(!p1.alive && !p2.alive && !over){ over=true; running=false; setTimeout(showEnd,700); }
+}
+function showEnd(){
+  document.getElementById('endTitle').textContent= wave>=8?'傳奇空戰英雄！🏆':(totalKills>=40?'王牌飛行員！':'任務結束');
+  document.getElementById('endDesc').textContent='你們堅持到第 '+wave+' 波，合共擊落 '+totalKills+' 架敵機，總分 '+(p1.score+p2.score)+' 分，用時 '+fmt(elapsed)+'。'+(p1.kills>p2.kills?'紅機今局擊落較多，藍機下次追返！':p2.kills>p1.kills?'藍機今局擊落較多，紅機下次追返！':'兩人擊落數一樣，真正勢均力敵！');
+  document.getElementById('end1').innerHTML='分數：<b>'+p1.score+'</b><br>擊落：'+p1.kills+' 架<br>剩餘生命：'+Math.max(0,p1.lives);
+  document.getElementById('end2').innerHTML='分數：<b>'+p2.score+'</b><br>擊落：'+p2.kills+' 架<br>剩餘生命：'+Math.max(0,p2.lives);
+  document.getElementById('endScreen').classList.remove('hidden');
+}
+function hitTest(a,b,pad){ return Math.abs(a.x-b.x)<(a.w/2+b.w/2-(pad||0)) && Math.abs(a.y-b.y)<(a.h/2+b.h/2-(pad||0)); }
+
+function update(dt){
+  elapsed+=dt; bgY+=dt*55; waveTimer+=dt;
+  if(waveTimer>=20){ waveTimer=0; wave++; toast('第 '+wave+' 波來襲！'); if(wave%5===0) spawnEnemy(true); updateHUD(); }
+  spawnTimer-=dt;
+  var interval=Math.max(0.38, 1.05-wave*0.07);
+  if(spawnTimer<=0 && enemies.filter(function(e){return e.type==='boss'}).length===0){ spawnEnemy(false); spawnTimer=interval*(0.7+Math.random()*0.6); if(wave>=3 && Math.random()<0.35) setTimeout(function(){if(running) spawnEnemy(false)},220); }
+  // clouds
+  clouds.forEach(function(c){ c.y+=c.v*dt; if(c.y>H+60){c.y=-60;c.x=Math.random()*W} });
+  // players
+  [p1,p2].forEach(function(p){
+    if(!p.alive) return;
+    if(p.inv>0)p.inv-=dt; if(p.shield>0)p.shield-=dt; if(p.fireCd>0)p.fireCd-=dt;
+    var mx=0,my=0, spd=340;
+    if(p.isP1){ if(keys['KeyA'])mx-=1; if(keys['KeyD'])mx+=1; if(keys['KeyW'])my-=1; if(keys['KeyS'])my+=1; }
+    else { if(keys['ArrowLeft'])mx-=1; if(keys['ArrowRight'])mx+=1; if(keys['ArrowUp'])my-=1; if(keys['ArrowDown'])my+=1; }
+    mx+=p.touch.x; my+=p.touch.y;
+    var len=Math.hypot(mx,my); if(len>1){mx/=len;my/=len}
+    p.x+=mx*spd*dt; p.y+=my*spd*dt;
+    p.x=Math.max(26,Math.min(W-26,p.x)); p.y=Math.max(H*0.35,Math.min(H-34,p.y));
+    var firing = p.isP1 ? (keys['Space']||p.touch.fire) : (keys['Enter']||keys['Slash']||keys['Numpad0']||p.touch.fire);
+    if(firing && p.fireCd<=0){ shoot(p); p.fireCd=0.16; }
+    // exhaust particles
+    if(Math.random()<0.5) parts.push({x:p.x+(Math.random()*10-5),y:p.y+26,vx:0,vy:120,life:.28,max:.28,color:'#ffd9a0',r:2.5});
+  });
+  // bullets
+  bullets=bullets.filter(function(b){ b.x+=b.vx*dt; b.y+=b.vy*dt; return b.y>-20 && b.x>-20 && b.x<W+20; });
+  ebullets=ebullets.filter(function(b){ b.x+=b.vx*dt; b.y+=b.vy*dt; return b.y<H+20 && b.x>-20 && b.x<W+20; });
+  powers=powers.filter(function(pw){ pw.y+=pw.vy*dt; pw.t+=dt; return pw.y<H+30; });
+  // enemies
+  enemies=enemies.filter(function(e){
+    e.t+=dt;
+    if(e.type==='boss'){ e.y=Math.min(92,e.y+55*dt); e.x=W/2+Math.sin(e.t*0.7)*(W*0.28); e.fire-=dt; if(e.fire<=0){ e.fire=0.9; for(var a=-2;a<=2;a++) ebullets.push({x:e.x+a*22,y:e.y+44,vx:a*70,vy:230,r:5}); beep(220,0.08,'square',0.04);} }
+    else if(e.type==='zig'){ e.y+=135*dt; e.x+=Math.sin(e.t*5)*110*dt; }
+    else if(e.type==='dart'){ e.y+=260*dt; var target=(Math.abs(p1.x-e.x)<Math.abs(p2.x-e.x)?p1:p2); if(target.alive) e.x+=Math.max(-90,Math.min(90,(target.x-e.x)*0.9))*dt; }
+    else if(e.type==='tank'){ e.y+=62*dt; }
+    else if(e.type==='shooter'){ e.y+=105*dt; e.fire-=dt; if(e.fire<=0 && e.y>0 && e.y<H*0.6){ e.fire=1.8+Math.random(); var tg=(Math.random()<0.5?p1:p2); if(tg.alive){ var dx=tg.x-e.x, dy=tg.y-e.y, L=Math.hypot(dx,dy)||1; ebullets.push({x:e.x,y:e.y+20,vx:dx/L*240,vy:dy/L*240,r:5}); } } }
+    else { e.y+=125*dt; }
+    if(e.y>H+70) return false;
+    // bullet hits
+    for(var i=0;i<bullets.length;i++){ var b=bullets[i]; if(Math.abs(b.x-e.x)<e.w/2+4 && Math.abs(b.y-e.y)<e.h/2+6){ bullets.splice(i,1); e.hp--; explode(b.x,b.y-6,'#ffe066',5); beep(320,0.05,'square',0.04); if(e.hp<=0){ var owner=b.owner; owner.score+=e.score; owner.kills++; totalKills++; explode(e.x,e.y,e.type==='boss'?'#ff8c42':'#ffb020', e.type==='boss'?60:22); sndBoom(); shake=e.type==='boss'?16:6; if(e.type==='boss'){ toast('🎉 Boss 擊破！+1500 分'); powers.push({x:e.x-30,y:e.y,vy:80,kind:'weapon',t:0}); powers.push({x:e.x+30,y:e.y,vy:80,kind:'heart',t:0}); } else if(Math.random()<0.16) dropPower(e.x,e.y); if(totalKills%10===0) toast(funny[Math.floor(Math.random()*funny.length)]+' 已擊落 '+totalKills+' 架！'); updateHUD(); return false; } break; } }
+    // collide players
+    [p1,p2].forEach(function(p){ if(p.alive && hitTest(p,e,8)) { e.hp=0; explode(e.x,e.y,'#ffb020',20); damagePlayer(p); } });
+    return e.hp>0;
+  });
+  // enemy bullets vs players
+  ebullets=ebullets.filter(function(b){ var hit=false; [p1,p2].forEach(function(p){ if(p.alive && Math.abs(b.x-p.x)<24 && Math.abs(b.y-p.y)<26){ hit=true; damagePlayer(p); } }); return !hit; });
+  // powers pickup
+  powers=powers.filter(function(pw){ var got=null; [p1,p2].forEach(function(p){ if(p.alive && Math.abs(pw.x-p.x)<34 && Math.abs(pw.y-p.y)<36) got=p; }); if(got){ sndPower(); if(pw.kind==='weapon'){ got.weapon=Math.min(3,got.weapon+1); got.score+=50; toast((got.isP1?'紅機':'藍機')+'武器升級 Lv.'+got.weapon+' ⭐'); } else if(pw.kind==='heart'){ got.lives=Math.min(5,got.lives+1); toast((got.isP1?'紅機':'藍機')+'回復生命 ❤️'); } else if(pw.kind==='shield'){ got.shield=12; toast((got.isP1?'紅機':'藍機')+'獲得護盾 🛡️'); } else if(pw.kind==='bomb'){ var cnt=enemies.length; enemies.forEach(function(e){ if(e.type==='boss') e.hp-=25; else { got.score+=e.score; got.kills++; totalKills++; explode(e.x,e.y,'#ffb020',14);} }); enemies=enemies.filter(function(e){return e.type==='boss'&&e.hp>0}); toast('💣 炸彈！清除 '+cnt+' 架敵機'); shake=14; sndBoom(); } updateHUD(); return false; } return true; });
+  // particles
+  parts=parts.filter(function(pt){ pt.x+=pt.vx*dt; pt.y+=pt.vy*dt; pt.life-=dt; return pt.life>0; });
+  if(shake>0) shake=Math.max(0,shake-dt*28);
+  updateHUD();
+}
+
+function drawPlane(x,y,color,flip,scale){
+  ctx.save(); ctx.translate(x,y); if(flip) ctx.rotate(Math.PI); ctx.scale(scale||1,scale||1);
+  ctx.fillStyle=color; ctx.strokeStyle='rgba(0,0,0,.25)'; ctx.lineWidth=1.5;
+  // wings
+  ctx.beginPath(); ctx.moveTo(0,-6); ctx.lineTo(-24,16); ctx.lineTo(-24,22); ctx.lineTo(-6,18); ctx.lineTo(-6,24); ctx.lineTo(6,24); ctx.lineTo(6,18); ctx.lineTo(24,22); ctx.lineTo(24,16); ctx.lineTo(0,-6); ctx.closePath(); ctx.fill(); ctx.stroke();
+  // body
+  ctx.beginPath(); ctx.ellipse(0,2,9,24,0,0,Math.PI*2); ctx.fillStyle=color; ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(0,-6,5.5,9,0,0,Math.PI*2); ctx.fillStyle='#dff6ff'; ctx.fill(); ctx.stroke();
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(0,18,3,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  var sx=shake?(Math.random()*shake-shake/2):0, sy=shake?(Math.random()*shake-shake/2):0;
+  ctx.save(); ctx.translate(sx,sy);
+  var g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#0b2a52'); g.addColorStop(.55,'#4a90c4'); g.addColorStop(1,'#8ec9f2'); ctx.fillStyle=g; ctx.fillRect(-20,-20,W+40,H+40);
+  // distant sun / clouds
+  ctx.fillStyle='rgba(255,240,180,.85)'; ctx.beginPath(); ctx.arc(W*0.82,74,26,0,Math.PI*2); ctx.fill();
+  clouds.forEach(function(c){ ctx.globalAlpha=c.o; ctx.fillStyle='#fff'; ctx.beginPath(); ctx.ellipse(c.x,c.y,c.s,c.s*0.42,0,0,Math.PI*2); ctx.ellipse(c.x-c.s*0.4,c.y+4,c.s*0.55,c.s*0.3,0,0,Math.PI*2); ctx.ellipse(c.x+c.s*0.42,c.y+5,c.s*0.6,c.s*0.32,0,0,Math.PI*2); ctx.fill(); ctx.globalAlpha=1; });
+  // powers
+  powers.forEach(function(pw){ var bob=Math.sin(pw.t*6)*3; ctx.save(); ctx.translate(pw.x,pw.y+bob); ctx.fillStyle=pw.kind==='weapon'?'#ffd32a':pw.kind==='heart'?'#ff5b7f':pw.kind==='shield'?'#39d5ee':'#ff8c42'; ctx.beginPath(); ctx.arc(0,0,16,0,Math.PI*2); ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke(); ctx.font='16px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(pw.kind==='weapon'?'⭐':pw.kind==='heart'?'❤️':pw.kind==='shield'?'🛡':'💣',0,1); ctx.restore(); });
+  // enemies
+  enemies.forEach(function(e){
+    if(e.type==='boss'){
+      ctx.save(); ctx.translate(e.x,e.y);
+      ctx.fillStyle='#3b2d5c'; ctx.strokeStyle='#ffd32a'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(0,34); ctx.lineTo(-78,10); ctx.lineTo(-70,-22); ctx.lineTo(-22,-34); ctx.lineTo(22,-34); ctx.lineTo(70,-22); ctx.lineTo(78,10); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle='#ff4757'; ctx.beginPath(); ctx.ellipse(0,0,20,14,0,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#222'; ctx.fillRect(-62,-46,124,9); ctx.fillStyle='#ff4757'; ctx.fillRect(-62,-46,124*Math.max(0,e.hp/e.max),9); ctx.strokeStyle='#fff'; ctx.strokeRect(-62,-46,124,9);
+      ctx.fillStyle='#fff'; ctx.font='bold 11px system-ui'; ctx.textAlign='center'; ctx.fillText('BOSS',0,-52);
+      ctx.restore();
+    } else {
+      var col=e.type==='tank'?'#6c5ce7':e.type==='shooter'?'#e84393':e.type==='dart'?'#00b894':e.type==='zig'?'#fdcb6e':'#636e72';
+      drawPlane(e.x,e.y,col,true, e.type==='tank'?1.35:1);
+      if(e.max>1){ ctx.fillStyle='rgba(0,0,0,.45)'; ctx.fillRect(e.x-20,e.y-e.h/2-10,40,5); ctx.fillStyle='#ff6b6b'; ctx.fillRect(e.x-20,e.y-e.h/2-10,40*Math.max(0,e.hp/e.max),5); }
+    }
+  });
+  // bullets
+  bullets.forEach(function(b){ ctx.fillStyle=b.owner.isP1?'#ffdd59':'#7ed6ff'; ctx.shadowColor=ctx.fillStyle; ctx.shadowBlur=8; ctx.beginPath(); ctx.ellipse(b.x,b.y,3.5,8,0,0,Math.PI*2); ctx.fill(); ctx.shadowBlur=0; });
+  ebullets.forEach(function(b){ ctx.fillStyle='#ff3838'; ctx.shadowColor='#ff3838'; ctx.shadowBlur=8; ctx.beginPath(); ctx.arc(b.x,b.y,5,0,Math.PI*2); ctx.fill(); ctx.shadowBlur=0; });
+  // players
+  [p1,p2].forEach(function(p){
+    if(!p.alive) return;
+    if(p.inv>0 && Math.floor(p.inv*10)%2===0 && p.shield<=0) return;
+    if(p.shield>0){ ctx.strokeStyle='rgba(126,240,255,.9)'; ctx.lineWidth=2.5; ctx.beginPath(); ctx.arc(p.x,p.y,36+Math.sin(performance.now()/150)*2,0,Math.PI*2); ctx.stroke(); }
+    ctx.fillStyle='rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(p.x,p.y+28,22,6,0,0,Math.PI*2); ctx.fill();
+    drawPlane(p.x,p.y,p.color,false,1);
+    ctx.fillStyle='#fff'; ctx.font='bold 11px system-ui'; ctx.textAlign='center'; ctx.shadowColor='rgba(0,0,0,.6)'; ctx.shadowBlur=4; ctx.fillText(p.isP1?'P1 紅':'P2 藍',p.x,p.y+42); ctx.shadowBlur=0;
+  });
+  // particles
+  parts.forEach(function(pt){ ctx.globalAlpha=Math.max(0,pt.life/pt.max); ctx.fillStyle=pt.color; ctx.beginPath(); ctx.arc(pt.x,pt.y,pt.r,0,Math.PI*2); ctx.fill(); ctx.globalAlpha=1; });
+  ctx.restore();
+}
+function loop(ts){
+  if(!lastTs) lastTs=ts; var dt=Math.min(0.033,(ts-lastTs)/1000||0.016); lastTs=ts;
+  if(running && !paused && !over) update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+// input
+window.addEventListener('keydown',function(e){ if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].indexOf(e.code)>=0) e.preventDefault(); keys[e.code]=true; if(e.code==='KeyP'&&running) togglePause(); if(e.code==='Escape'&&paused) togglePause(); });
+window.addEventListener('keyup',function(e){ keys[e.code]=false; });
+// sticks
+function bindStick(id,playerFn){
+  var el=document.getElementById(id), knob=el.querySelector('i'), active=null;
+  function setFromEvent(ev){ var r=el.getBoundingClientRect(); var cx=r.left+r.width/2, cy=r.top+r.height/2; var dx=ev.clientX-cx, dy=ev.clientY-cy; var max=r.width/2-8; var L=Math.hypot(dx,dy); if(L>max){dx=dx/L*max; dy=dy/L*max;} knob.style.transform='translate(calc(-50% + '+dx+'px), calc(-50% + '+dy+'px))'; var p=playerFn(); if(p) { p.touch.x=dx/max; p.touch.y=dy/max; } }
+  function end(){ active=null; knob.style.transform='translate(-50%,-50%)'; var p=playerFn(); if(p){p.touch.x=0;p.touch.y=0;} }
+  el.addEventListener('pointerdown',function(e){ active=e.pointerId; el.setPointerCapture(active); setFromEvent(e); });
+  el.addEventListener('pointermove',function(e){ if(e.pointerId===active) setFromEvent(e); });
+  el.addEventListener('pointerup',end); el.addEventListener('pointercancel',end);
+}
+bindStick('stick1',function(){return p1}); bindStick('stick2',function(){return p2});
+function bindFire(id,fn){ var el=document.getElementById(id); el.addEventListener('pointerdown',function(e){e.preventDefault(); var p=fn(); if(p)p.touch.fire=true;}); ['pointerup','pointerleave','pointercancel'].forEach(function(ev){ el.addEventListener(ev,function(){ var p=fn(); if(p)p.touch.fire=false; }); }); }
+bindFire('fire1',function(){return p1}); bindFire('fire2',function(){return p2});
+// buttons
+function startGame(){ resize(); reset(); document.getElementById('startScreen').classList.add('hidden'); document.getElementById('endScreen').classList.add('hidden'); document.getElementById('pauseScreen').classList.add('hidden'); running=true; paused=false; over=false; lastTs=0; try{ if(!AC) AC=new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==='suspended')AC.resume(); }catch(e){} toast('出發！合作擊落敵機！✈️'); beep(523,0.12,'sine',0.07); setTimeout(function(){beep(784,0.16,'sine',0.07)},120); }
+function togglePause(){ if(!running||over) return; paused=!paused; document.getElementById('pauseScreen').classList.toggle('hidden',!paused); document.getElementById('btnPause').textContent=paused?'▶':'⏸'; }
+document.getElementById('btnStart').onclick=startGame;
+document.getElementById('btnAgain').onclick=startGame;
+document.getElementById('btnResume').onclick=togglePause;
+document.getElementById('btnPause').onclick=function(){ if(!running){startGame()} else togglePause(); };
+document.getElementById('btnRestart').onclick=startGame;
+document.getElementById('btnRestart2').onclick=startGame;
+document.getElementById('btnSound').onclick=function(){ soundOn=!soundOn; this.textContent=soundOn?'🔊':'🔇'; if(soundOn) beep(880,0.08,'sine',0.06); };
+document.getElementById('btnHow').onclick=function(){ var el=document.getElementById('howText'); el.style.display=el.style.display==='none'?'block':'none'; };
+// init
+resize(); reset(); p1.y=H-110; p2.y=H-110; requestAnimationFrame(loop);
+// keep planes inside on resize
+setInterval(function(){ if(p1&&p2){ p1.x=Math.min(p1.x,W-26); p2.x=Math.min(p2.x,W-26); p1.y=Math.min(p1.y,H-34); p2.y=Math.min(p2.y,H-34);} },1000);
+})();
+</script>
+</body>
+</html>
